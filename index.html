@@ -33,14 +33,65 @@ const RAW=JSON.parse(document.getElementById('data').textContent);
 const DATA={subjects:RAW};
 const app=document.getElementById('app');
 let store={};try{store=JSON.parse(localStorage.getItem('quizProg')||'{}')}catch(e){}
-const save=()=>{try{localStorage.setItem('quizProg',JSON.stringify(store))}catch(e){}};
+// ===== 기기 간 자동 동기화 =====
+// (1) 공유 링크로 들어오면 자동 병합 (지금 바로 동작)
+// (2) Firebase 를 한 번 연결하면 폰/태블릿/PC가 실시간으로 자동 동기화
+let syncCode=localStorage.getItem('quizSync')||'';
+if(!syncCode){syncCode=Math.random().toString(36).slice(2,10).toUpperCase();localStorage.setItem('quizSync',syncCode);}
+function mergeStore(incoming){
+ if(!incoming||typeof incoming!=='object')return 0;
+ let merged=0;
+ Object.keys(incoming).forEach(k=>{const v=incoming[k];if(v!==0&&v!==1)return;
+  if(store[k]!==1&&incoming[k]===1){store[k]=1;merged++}
+  else if(store[k]===undefined&&incoming[k]===0){store[k]=0;merged++}
+ });
+ return merged;
+}
+function encodeProg(obj){try{return btoa(unescape(encodeURIComponent(JSON.stringify(obj))))}catch(e){return ''}}
+function decodeProg(s){try{return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){return null}}
+function shareLink(){return location.origin+location.pathname+'?s='+encodeURIComponent(syncCode)+'&p='+encodeURIComponent(encodeProg(store));}
+(function(){ // 공유 링크로 열면 자동 병합
+ const u=new URLSearchParams(location.search);
+ const p=u.get('p');if(p){const inc=decodeProg(p);if(inc){mergeStore(inc);}}
+ const s=u.get('s');if(s&&s!==syncCode){syncCode=s;localStorage.setItem('quizSync',s);}
+ if(p||s){history.replaceState(null,'',location.pathname);}
+})();
+function save2(){try{localStorage.setItem('quizProg',JSON.stringify(store))}catch(e){pushCloud();}}
+const save=()=>save2();
+// --- Firebase 실시간 자동 동기화 (연결이 있으면) ---
+let fbUrl=(localStorage.getItem('quizFirebase')||'').replace(/\/$/,'');
+function cloudUrl(){return fbUrl?fbUrl+'/'+syncCode+'.json':null}
+let pushTimer=null;
+function pushCloud(){
+ const u=cloudUrl();if(!u)return;
+ clearTimeout(pushTimer);
+ pushTimer=setTimeout(()=>{
+  fetch(u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(store)}).catch(()=>{});
+ },400);
+}
+function pullCloud(){
+ const u=cloudUrl();if(!u)return;
+ fetch(u).then(r=>r.json()).then(cloud=>{
+  if(cloud&&typeof cloud==='object'){
+   const n=mergeStore(cloud);
+   if(n>0){save2();if(typeof home==='function'&&document.getElementById('app')){try{home()}catch(e){}}}
+  }
+ }).catch(()=>{});
+}
+if(fbUrl){pullCloud();setInterval(pullCloud,3000);}
 const TYPES=["OX","객관식","단답","계산","서술"];
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const key=(si,ci,qi)=>si+'-'+ci+'-'+qi;
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 function home(){
- let h='<h1>📚 시험 대비 퀴즈</h1><div class="sub">문제를 풀면 바로 정답과 해설이 나옵니다. 진행 기록은 이 브라우저에 저장됩니다.</div>';
+ let h='<h1>📚 시험 대비 퀴즈</h1><div class="sub">기록은 폰/태블릿/PC가 자동으로 함께 공유됩니다.</div>';
+ h+='<div class="card"><h2>기기 간 자동 동기화</h2>'
+ +'<div class="sub" style="margin-bottom:8px">동기화 코드: <b style="letter-spacing:2px">'+esc(syncCode)+'</b> · 상태: '+(fbUrl?'<b style="color:var(--ok)">자동 동기화 켜짐</b>':'공유 링크로 자동 합쳐짐')+'</div>'
+ +'<div class="row" style="gap:8px"><button class="pri" id="shareLink">다른 기기에서 열 링크 복사</button></div>'
+ +'<div class="sub" style="margin:10px 0 6px;font-size:13px">실시간 자동 동기화 (한 번만 연결): Firebase 데이터베이스 주소</div>'
+ +'<div class="row" style="gap:8px"><input id="fbIn" placeholder="https://내프로젝트.firebaseio.com" value="'+esc(fbUrl)+'" style="flex:1;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit"><button id="fbSave">연결</button></div>'
+ +'<div id="syncMsg" style="font-size:13px;color:var(--mute);margin-top:8px">'+(fbUrl?'연결됨. 이제 어느 기기에서 풀든 자동으로 합쳐져.':'아직 실시간 연결 없음. 링크를 다른 기기에서 열면 기록이 자동으로 합쳐져.')+'</div></div>';
  DATA.subjects.forEach((s,si)=>{
   h+='<div class="card list"><h2>'+esc(s.name)+'</h2>';
   s.chapters.forEach((c,ci)=>{
@@ -53,6 +104,22 @@ function home(){
  app.innerHTML=h;
  app.querySelectorAll('.item').forEach(b=>b.onclick=()=>setup(+b.dataset.s,b.dataset.c));
  document.getElementById('reset').onclick=()=>{if(document.getElementById('reset').dataset.c){store={};save();home()}else{document.getElementById('reset').textContent='한 번 더 누르면 모든 기록이 지워집니다';document.getElementById('reset').dataset.c=1}};
+ const msgC=m=>{const el=document.getElementById('syncMsg');if(el)el.textContent=m;};
+ const copyC=t=>{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>msgC('복사됐어. 다른 기기에서 이 링크를 열면 기록이 자동으로 합쳐져.'),()=>msgC('복사 실패. 직접 복사해줘: '+t.slice(0,90)))}else{msgC('자동 복사 차단. 직접 복사해줘: '+t.slice(0,90))}};
+ document.getElementById('shareLink').onclick=()=>copyC(shareLink());
+ document.getElementById('fbSave').onclick=()=>{
+  const v=(document.getElementById('fbIn').value||'').trim().replace(/\/$/,'');
+  if(!v){msgC('Firebase 주소를 입력해줘.');return}
+  if(!/^https:\/\/.+firebaseio\.com$/.test(v)){msgC('Firebase 데이터베이스 주소 형식이 아니야. (https://xxx.firebaseio.com)');return}
+  localStorage.setItem('quizFirebase',v);
+  msgC('연결 중... 클라우드를 가져오는 중이야.');
+  // 클라우드 데이터가 있으면 가져오고, 없으면 지금 기록을 올림
+  fetch(v+'/'+syncCode+'.json').then(r=>r.json()).then(cloud=>{
+   fbUrl=v;
+   if(cloud&&typeof cloud==='object'){const n=mergeStore(cloud);save2();msgC(n>0?'클라우드 기록 '+n+'개를 합쳤어. 이제 실시간 자동 동기화야.':'클라우드가 비어 있어서 지금 기록을 올렸어. 이제 실시간 자동 동기화야.');pushCloud();setTimeout(home,700);}
+   else{fbUrl=v;pushCloud();msgC('연결됐어. 이제 실시간 자동 동기화야.');setTimeout(home,700);}
+  }).catch(()=>{msgC('연결 실패. 주소가 맞는지, Firebase 규칙이 읽기/쓰기 허용인지 확인해줘.');});
+ };
 }
 function setup(si,ci){
  const s=DATA.subjects[si];
