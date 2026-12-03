@@ -59,7 +59,7 @@ function shareLink(){return location.origin+location.pathname+'?s='+encodeURICom
 function save2(){try{localStorage.setItem('quizProg',JSON.stringify(store))}catch(e){pushCloud();}}
 const save=()=>save2();
 // --- Firebase 실시간 자동 동기화 (연결이 있으면) ---
-let fbUrl=(localStorage.getItem('quizFirebase')||'').replace(/\/$/,'');
+let fbUrl=(localStorage.getItem('quizFirebase')||'https://exam-practice-6ca3b-default-rtdb.firebaseio.com').replace(/\/$/,'');
 function cloudUrl(){return fbUrl?fbUrl+'/'+syncCode+'.json':null}
 let pushTimer=null;
 function pushCloud(){
