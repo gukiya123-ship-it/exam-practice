@@ -87,6 +87,8 @@ if(fbUrl){pullCloud();pushCloud();setInterval(pullCloud,3000);}
 const TYPES=["OX","객관식","단답","계산","서술"];
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const key=(si,ci,qi)=>si+'-'+ci+'-'+qi;
+const stOf=v=>v===1?'c':v===0?'w':'n';
+const ST=[['n','안 푼 문제'],['w','틀린 문제'],['c','맞힌 문제']];
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 function home(){
@@ -130,43 +132,50 @@ function setup(si,ci){
  const s=DATA.subjects[si];
  const title=ci==='all'?s.name+' · 전체':s.chapters[ci].title;
  const present=TYPES.filter(t=>(ci==='all'?s.chapters:[s.chapters[ci]]).some(c=>c.items.some(i=>i.ty===t)));
- app.innerHTML='<a class="back" id="b">← 목록</a><h1>'+esc(title)+'</h1><div class="card"><b>유형 선택</b><div class="chips">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" checked><span>'+t+'</span></label>').join('')+'</div>'+
- '<label><input type="checkbox" id="sh" '+(title.indexOf('강의자료 순서')>=0?'':'checked')+'> 문제 순서 섞기</label><br><label><input type="checkbox" id="wo"> 이전에 틀렸거나 안 푼 문제만</label><br><br><button class="pri" id="go">시작</button> <button id="ovb">한눈에 보며 풀기</button></div>';
- document.getElementById('ovb').onclick=()=>overview(si,ci);
+ const cnt={n:0,w:0,c:0};(ci==='all'?s.chapters.map((c,i)=>i):[+ci]).forEach(c=>s.chapters[c].items.forEach((it,qi)=>cnt[stOf(store[key(si,c,qi)])]++));
+ app.innerHTML='<a class="back" id="b">← 목록</a><h1>'+esc(title)+'</h1><div class="card"><b>유형 선택</b><div class="chips tc">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" checked><span>'+t+'</span></label>').join('')+'</div>'+
+ '<b>문제 상태</b> <span class="sub" style="font-size:13px">(체크한 상태의 문제만 나옵니다)</span><div class="chips sc">'+ST.map(x=>'<label><input type="checkbox" value="'+x[0]+'" checked><span>'+x[1]+' ('+cnt[x[0]]+')</span></label>').join('')+'</div>'+
+ '<label><input type="checkbox" id="sh" '+(title.indexOf('강의자료 순서')>=0?'':'checked')+'> 문제 순서 섞기</label><br><br><button class="pri" id="go">시작</button> <button id="ovb">한눈에 보며 풀기 (전부 한 화면)</button></div>';
+ const selTy=()=>[...app.querySelectorAll('.tc input:checked')].map(i=>i.value),selSt=()=>[...app.querySelectorAll('.sc input:checked')].map(i=>i.value);
+ document.getElementById('ovb').onclick=()=>overview(si,ci,selTy(),selSt());
  document.getElementById('b').onclick=home;
  document.getElementById('go').onclick=()=>{
-  const ty=[...app.querySelectorAll('.chips input:checked')].map(i=>i.value);
+  const ty=selTy(),stt=selSt();
   let qs=[];(ci==='all'?s.chapters.map((c,i)=>i):[+ci]).forEach(c=>s.chapters[c].items.forEach((it,qi)=>{
-   if(ty.includes(it.ty)&&(!document.getElementById('wo').checked||store[key(si,c,qi)]!==1))qs.push({it,k:key(si,c,qi)})}));
+   if(ty.includes(it.ty)&&stt.includes(stOf(store[key(si,c,qi)])))qs.push({it,k:key(si,c,qi)})}));
   if(!qs.length){alert&&0;document.getElementById('go').textContent='해당하는 문제가 없습니다';return}
   if(document.getElementById('sh').checked)qs=shuffle(qs);
   run(qs,title,si,ci);
  };
 }
 
-function overview(si,ci){
+function overview(si,ci,initTy,initSt){
  const s=DATA.subjects[si];
  const cs=ci==='all'?s.chapters.map((c,i)=>i):[+ci];
  const title=ci==='all'?s.name+' · 전체':s.chapters[ci].title;
  const all=[];cs.forEach(c=>s.chapters[c].items.forEach((it,qi)=>all.push({it,k:key(si,c,qi)})));
  const present=TYPES.filter(t=>all.some(x=>x.it.ty===t));
  const sess={};
+ const st0=all.map(x=>stOf(store[x.k]));const cnt={n:0,w:0,c:0};st0.forEach(v=>cnt[v]++);
+ const onTy=t=>!initTy||initTy.includes(t),onSt=v=>!initSt||initSt.includes(v);
  let h='<a class="back" id="b">← 목록</a><h1>'+esc(title)+'</h1><div class="sub">모든 문제가 펼쳐져 있습니다. 보기를 누르면 바로 채점되고 정답·해설이 나옵니다.</div>'+
- '<div class="card" style="position:sticky;top:0;z-index:5"><div class="row"><b id="sc">0 / '+all.length+' 풂 · 정답 0</b><span><label><input type="checkbox" id="allans"> 정답 모두 보기</label></span></div><div class="chips">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" checked><span>'+t+'</span></label>').join('')+'</div></div><div id="lst">';
+ '<div class="card" style="position:sticky;top:0;z-index:5"><div class="row"><b id="sc">0 / '+all.length+' 풂 · 정답 0</b><span><label><input type="checkbox" id="allans"> 정답 모두 보기</label></span></div><div class="chips tc">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" '+(onTy(t)?'checked':'')+'><span>'+t+'</span></label>').join('')+'</div><div class="chips sc" style="margin-bottom:0">'+ST.map(x=>'<label><input type="checkbox" value="'+x[0]+'" '+(onSt(x[0])?'checked':'')+'><span>'+x[1]+' ('+cnt[x[0]]+')</span></label>').join('')+'</div><div class="sub" style="font-size:12px;margin:2px 0 0">상태는 이 화면을 연 시점 기준입니다. 풀어도 목록에서 사라지지 않습니다.</div></div><div id="lst">';
  all.forEach((x,n)=>{
   const it=x.it;
   let ctl='';
   if(it.ty==='OX')ctl='<div class="ox"><button data-v="O">O</button><button data-v="X">X</button></div>';
   else if(it.ty==='객관식')ctl=it.opts.map((o,j)=>'<button class="opt" data-j="'+j+'">'+esc(o)+'</button>').join('');
   else ctl='<textarea placeholder="내 답 (선택)" style="min-height:60px"></textarea><button class="rv" style="margin-top:6px">정답 보기</button><span class="gr" style="display:none"> &nbsp;내 답은? <button data-g="1">맞았어요</button> <button data-g="0">부족했어요</button></span>';
-  h+='<div class="card ovq" data-n="'+n+'" data-ty="'+it.ty+'" style="border-top:1px solid var(--line)"><div class="row" style="justify-content:flex-start;align-items:baseline;flex-wrap:nowrap"><span class="num">'+(n+1)+'</span><span class="tag">'+it.ty+'</span><span class="st" style="margin-left:auto"></span></div><div class="q" style="font-size:16px">'+esc(it.q)+'</div><div class="ctl">'+ctl+'</div><div class="ans neu av" style="display:none"><b>정답/해설</b>\n'+esc(it.a)+'</div><button class="rt" style="display:none;margin-top:8px;padding:4px 10px;font-size:13px">다시 풀기</button></div>';
+  h+='<div class="card ovq" data-n="'+n+'" data-ty="'+it.ty+'" data-st="'+st0[n]+'" style="border-top:1px solid var(--line)"><div class="row" style="justify-content:flex-start;align-items:baseline;flex-wrap:nowrap"><span class="num">'+(n+1)+'</span><span class="tag">'+it.ty+'</span><span class="st" style="margin-left:auto"></span></div><div class="q" style="font-size:16px">'+esc(it.q)+'</div><div class="ctl">'+ctl+'</div><div class="ans neu av" style="display:none"><b>정답/해설</b>\n'+esc(it.a)+'</div><button class="rt" style="display:none;margin-top:8px;padding:4px 10px;font-size:13px">다시 풀기</button></div>';
  });
  h+='</div>';
  app.innerHTML=h;
  document.getElementById('b').onclick=home;
  const rows=[...app.querySelectorAll('.ovq')];
  const icon=v=>v===1?'⭕':v===0?'❌':'⚪';
- function upd(){let d=0,ok=0;all.forEach((x,n)=>{if(sess[n]!==undefined){d++;if(sess[n]===1)ok++}});document.getElementById('sc').textContent=d+' / '+all.length+' 풂 · 정답 '+ok}
+ function vis(r){return !r.classList.contains('hide')}
+ function upd(){let d=0,ok=0,tot=0;rows.forEach(r=>{if(!vis(r))return;tot++;const n=+r.dataset.n;if(sess[n]!==undefined){d++;if(sess[n]===1)ok++}});document.getElementById('sc').textContent=d+' / '+tot+' 풂 · 정답 '+ok}
+ function applyF(){const ty=[...app.querySelectorAll('.tc input:checked')].map(c=>c.value),sts=[...app.querySelectorAll('.sc input:checked')].map(c=>c.value);let k=0;rows.forEach(r=>{const show=ty.includes(r.dataset.ty)&&sts.includes(r.dataset.st);r.classList.toggle('hide',!show);const nm=r.querySelector('.num');if(show){k++;nm.textContent=k}});upd()}
  rows.forEach(r=>{
   const n=+r.dataset.n,it=all[n].it,k=all[n].k,av=r.querySelector('.av'),st=r.querySelector('.st'),rt=r.querySelector('.rt');
   st.textContent=icon(store[k]);
@@ -177,7 +186,8 @@ function overview(si,ci){
    r.querySelectorAll('.gr button').forEach(b=>b.onclick=()=>{lock(b.dataset.g==='1');r.querySelector('.rv').disabled=true})}
   rt.onclick=()=>{delete sess[n];r.querySelectorAll('.ctl button').forEach(b=>{b.disabled=false;b.classList.remove('ok','no')});const g=r.querySelector('.gr');if(g)g.style.display='none';const rv=r.querySelector('.rv');if(rv)rv.disabled=false;av.style.display=document.getElementById('allans').checked?'block':'none';av.className='ans neu av';rt.style.display='none';st.textContent=icon(store[k]);upd()};
  });
- app.querySelectorAll('.chips input').forEach(i=>i.onchange=()=>{const on=[...app.querySelectorAll('.chips input:checked')].map(c=>c.value);rows.forEach(r=>r.classList.toggle('hide',!on.includes(r.dataset.ty)))});
+ app.querySelectorAll('.tc input,.sc input').forEach(i=>i.onchange=applyF);
+ applyF();
  document.getElementById('allans').onchange=e=>rows.forEach(r=>{const n=+r.dataset.n;if(sess[n]===undefined)r.querySelector('.av').style.display=e.target.checked?'block':'none'});
 }
 function run(qs,title,si,ci){
