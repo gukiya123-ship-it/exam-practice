@@ -38,12 +38,17 @@ let store={};try{store=JSON.parse(localStorage.getItem('quizProg')||'{}')}catch(
 // (2) Firebase 를 한 번 연결하면 폰/태블릿/PC가 실시간으로 자동 동기화
 let syncCode=localStorage.getItem('quizSync')||'';
 if(!syncCode){syncCode=Math.random().toString(36).slice(2,10).toUpperCase();localStorage.setItem('quizSync',syncCode);}
+let synced=Object.assign({},store); // 마지막으로 클라우드와 맞춘 상태 (이후 이 기기에서 바뀐 항목은 클라우드 값에 덮이지 않음)
 function mergeStore(incoming){
  if(!incoming||typeof incoming!=='object')return 0;
  let merged=0;
- Object.keys(incoming).forEach(k=>{const v=incoming[k];if(v!==0&&v!==1)return;
-  if(store[k]!==1&&incoming[k]===1){store[k]=1;merged++}
-  else if(store[k]===undefined&&incoming[k]===0){store[k]=0;merged++}
+ Object.keys(incoming).forEach(k=>{const v=incoming[k];if(v!==0&&v!==1&&v!==-1)return;
+  if(store[k]!==synced[k])return;
+  let nv=store[k];
+  if(v===-1){if(store[k]!==-1)nv=-1}
+  else if(v===1){if(store[k]!==1)nv=1}
+  else if(store[k]===undefined||store[k]===-1)nv=0;
+  if(nv!==store[k]){store[k]=nv;synced[k]=nv;merged++}
  });
  return merged;
 }
@@ -70,7 +75,7 @@ function pushCloud(){
   fetch(u).then(r=>r.json()).catch(()=>null).then(cloud=>{
    if(cloud&&typeof cloud==='object')mergeStore(cloud);
    try{localStorage.setItem('quizProg',JSON.stringify(store))}catch(e){}
-   return fetch(u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(store)});
+   return fetch(u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(store)}).then(r=>{if(r&&r.ok)synced=Object.assign({},store)});
   }).catch(()=>{});
  },400);
 }
@@ -172,7 +177,7 @@ function overview(si,ci,initTy,initSt){
   if(it.ty==='OX')ctl='<div class="ox"><button data-v="O">O</button><button data-v="X">X</button></div>';
   else if(it.ty==='객관식')ctl=it.opts.map((o,j)=>'<button class="opt" data-j="'+j+'">'+esc(o)+'</button>').join('');
   else ctl='<textarea placeholder="내 답 (선택)" style="min-height:60px"></textarea><button class="rv" style="margin-top:6px">정답 보기</button><span class="gr" style="display:none"> &nbsp;내 답은? <button data-g="1">맞았어요</button> <button data-g="0">부족했어요</button></span>';
-  h+='<div class="card ovq" data-n="'+n+'" data-ty="'+it.ty+'" data-st="'+st0[n]+'" style="border-top:1px solid var(--line)"><div class="row" style="justify-content:flex-start;align-items:baseline;flex-wrap:nowrap"><span class="num">'+(n+1)+'</span><span class="sub" style="font-size:12px;margin:0">'+esc(srcLabel(it,x.t))+'</span><span class="tag">'+it.ty+'</span><span class="st" style="margin-left:auto"></span></div><div class="q" style="font-size:16px">'+esc(it.q)+'</div><div class="ctl">'+ctl+'</div><div class="ans neu av" style="display:none"><b>정답/해설</b>\n'+esc(it.a)+'</div><button class="rt" style="display:none;margin-top:8px;padding:4px 10px;font-size:13px">다시 풀기</button></div>';
+  h+='<div class="card ovq" data-n="'+n+'" data-ty="'+it.ty+'" data-st="'+st0[n]+'" style="border-top:1px solid var(--line)"><div class="row" style="justify-content:flex-start;align-items:baseline;flex-wrap:nowrap"><span class="num">'+(n+1)+'</span><span class="sub" style="font-size:12px;margin:0">'+esc(srcLabel(it,x.t))+'</span><span class="tag">'+it.ty+'</span><span class="st" style="margin-left:auto"></span><button class="xb" title="안 푼 문제로 보내기" style="padding:2px 9px;font-size:15px;margin-left:6px;color:var(--no)">✕</button></div><div class="q" style="font-size:16px">'+esc(it.q)+'</div><div class="ctl">'+ctl+'</div><div class="ans neu av" style="display:none"><b>정답/해설</b>\n'+esc(it.a)+'</div><button class="rt" style="display:none;margin-top:8px;padding:4px 10px;font-size:13px">다시 풀기</button></div>';
  });
  h+='</div>';
  app.innerHTML=h;
@@ -191,6 +196,7 @@ function overview(si,ci,initTy,initSt){
   else{r.querySelector('.rv').onclick=e=>{av.style.display='block';av.className='ans neu av';e.target.disabled=true;r.querySelector('.gr').style.display='inline'};
    r.querySelectorAll('.gr button').forEach(b=>b.onclick=()=>{lock(b.dataset.g==='1');r.querySelector('.rv').disabled=true})}
   rt.onclick=()=>{delete sess[n];r.querySelectorAll('.ctl button').forEach(b=>{b.disabled=false;b.classList.remove('ok','no')});const g=r.querySelector('.gr');if(g)g.style.display='none';const rv=r.querySelector('.rv');if(rv)rv.disabled=false;av.style.display=document.getElementById('allans').checked?'block':'none';av.className='ans neu av';rt.style.display='none';st.textContent=icon(store[k]);upd()};
+  r.querySelector('.xb').onclick=()=>{store[k]=-1;save();r.dataset.st='n';rt.onclick();upd()};
  });
  app.querySelectorAll('.tc input,.sc input').forEach(i=>i.onchange=applyF);
  applyF();
@@ -200,13 +206,14 @@ function overview(si,ci,initTy,initSt){
 function run(qs,title,si,ci){
  let i=0,score=0,wrong=[];
  function show(){
-  const {it,k,t}=qs[i];let done=false;
-  let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag" id="tg">'+it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score+'</span></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(it.q)+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div>';
+  const {it,k,t}=qs[i];let done=false,right=false;
+  let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag" id="tg">'+it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score+'</span><button id="xb" title="안 푼 문제로 보내기" style="padding:2px 9px;font-size:15px;color:var(--no)">✕</button></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(it.q)+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div>';
   app.innerHTML=h;document.getElementById('b').onclick=home;
+  document.getElementById('xb').onclick=()=>{if(done&&right)score--;done=true;store[k]=-1;save();i++;i<qs.length?show():end()};
   const inn=document.getElementById('in'),res=document.getElementById('res'),nx=document.getElementById('nx');
   function finish(correct,auto){
    if(done)return;done=true;
-   store[k]=correct?1:0;save();if(correct)score++;else wrong.push(qs[i]);{const tg=document.getElementById('tg');if(tg)tg.textContent=it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score}
+   store[k]=correct?1:0;save();right=!!correct;if(correct)score++;else wrong.push(qs[i]);{const tg=document.getElementById('tg');if(tg)tg.textContent=it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score}
    res.innerHTML='<div class="ans '+(correct?'ok':'no')+'">'+(correct?'⭕ 정답입니다\n':'❌ 오답입니다\n')+'\n<b>정답/해설</b>\n'+esc(it.a)+'</div>';
    nx.innerHTML='<button class="pri" id="n" style="width:100%;margin-top:6px">'+(i+1<qs.length?'다음 문제':'결과 보기')+'</button>';
    document.getElementById('n').onclick=()=>{i++;i<qs.length?show():end()};
