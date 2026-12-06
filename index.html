@@ -18,7 +18,7 @@ button:hover{border-color:var(--pri)}button.pri{background:var(--pri);color:#fff
 .opt.ok{background:var(--okbg);border-color:var(--ok)}.opt.no{background:var(--nobg);border-color:var(--no)}
 .ox{display:flex;gap:10px}.ox button{flex:1;font-size:26px;padding:14px}
 textarea{width:100%;min-height:90px;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-.ans{margin-top:12px;padding:12px 14px;border-radius:10px;white-space:pre-wrap;font-size:15px}.ans.ok{background:var(--okbg)}.ans.no{background:var(--nobg)}.ans.neu{background:var(--bg);border:1px solid var(--line)}
+.ans{margin-top:12px;padding:12px 14px;border-radius:10px;white-space:pre-wrap;font-size:15px}.ans.ok{background:var(--okbg)}.ans.no{background:var(--nobg)}.ans.neu{background:var(--bg);border:1px solid var(--line)}.ans.no.oxw{color:var(--no)}.ans.no.oxw b{color:var(--no)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.chips label{font-size:14px;border:1px solid var(--line);border-radius:99px;padding:3px 11px;cursor:pointer}
 .chips input{display:none}.chips input:checked+span{color:var(--pri);font-weight:700}
 a.back{color:var(--pri);cursor:pointer;font-size:14px}.big{font-size:40px;font-weight:700;color:var(--pri)}
@@ -203,7 +203,7 @@ function overview(si,ci,initTy,initSt){
  rows.forEach(r=>{
   const n=+r.dataset.n,it=all[n].it,k=all[n].k,av=r.querySelector('.av'),st=r.querySelector('.st'),rt=r.querySelector('.rt');
   st.textContent=icon(store[k]);
-  function lock(c){sess[n]=c?1:0;store[k]=c?1:0;r.dataset.st=c?'c':'w';save();st.textContent=icon(sess[n]);av.style.display='block';av.className='ans av '+(c?'ok':'no');r.querySelectorAll('.ctl button').forEach(b=>b.disabled=true);rt.style.display='inline-block';upd()}
+  function lock(c){sess[n]=c?1:0;store[k]=c?1:0;r.dataset.st=c?'c':'w';save();st.textContent=icon(sess[n]);av.style.display='block';av.className='ans av '+(c?'ok':'no')+(!c&&it.ty==='OX'?' oxw':'');r.querySelectorAll('.ctl button').forEach(b=>b.disabled=true);rt.style.display='inline-block';upd()}
   if(it.ty==='OX'){const right=it.a.trim().charAt(0);r.querySelectorAll('.ox button').forEach(b=>b.onclick=()=>{b.classList.add(b.dataset.v===right?'ok':'no');lock(b.dataset.v===right)})}
   else if(it.ty==='객관식'){const right='①②③④⑤'.indexOf(it.a.trim().charAt(0));const ob=r.querySelectorAll('.opt');ob.forEach(b=>b.onclick=()=>{const j=+b.dataset.j;ob[right].classList.add('ok');if(j!==right)b.classList.add('no');lock(j===right)})}
   else{r.querySelector('.rv').onclick=e=>{av.style.display='block';av.className='ans neu av';e.target.disabled=true;r.querySelector('.gr').style.display='inline'};
@@ -228,7 +228,7 @@ function run(qs,title,si,ci){
   function finish(correct,auto){
    if(done)return;done=true;
    store[k]=correct?1:0;save();right=!!correct;if(correct)score++;else wrong.push(qs[i]);{const tg=document.getElementById('tg');if(tg)tg.textContent=it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score}
-   res.innerHTML='<div class="ans '+(correct?'ok':'no')+'">'+(correct?'⭕ 정답입니다\n':'❌ 오답입니다\n')+'\n<b>정답/해설</b>\n'+esc(it.a)+'</div>';
+   res.innerHTML='<div class="ans '+(correct?'ok':'no'+(it.ty==='OX'?' oxw':''))+'">'+(correct?'⭕ 정답입니다\n':'❌ 오답입니다\n')+'\n<b>정답/해설</b>\n'+esc(it.a)+'</div>';
    nx.innerHTML='<button class="pri" id="n" style="width:100%;margin-top:6px">'+(i+1<qs.length?'다음 문제':'결과 보기')+'</button>';
    document.getElementById('n').onclick=()=>{i++;i<qs.length?show():end()};
    document.getElementById('n').focus();
