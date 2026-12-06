@@ -243,7 +243,7 @@ function run(qs,title,si,ci){
  DATA.subjects=Object.keys(g).map(n=>({name:n,chapters:g[n].map(i=>({title:RAW[i].t,items:RAW[i].items}))}));
  /* ESG: 강의 단원(L05→L06→L06-SP→L07→L08→L11)을 한 챕터로 합치고 기출 복원은 그대로 둠. 기존 풀이 기록 키는 유지 */
  const E=DATA.subjects[0],ec=E.chapters,m={title:'디지털 융합과 ESG 경영 전체 (강의자료 순서)',items:[],keys:[]};
- for(let c=0;c<6;c++){ec[c].items.forEach((it,q)=>{m.items.push(it);m.keys.push('0-'+c+'-'+q)})}
+ for(let c=0;c<6;c++){if(c===2)continue;ec[c].items.forEach((it,q)=>{m.items.push(it);m.keys.push('0-'+c+'-'+q)})}
  const ex=ec[6];ex.keys=ex.items.map((_,q)=>'0-6-'+q);
  E.chapters=[m,ex];
 })();
