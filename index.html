@@ -154,10 +154,12 @@ function setup(si,ci){
  const present=TYPES.filter(t=>(ci==='all'?s.chapters:[s.chapters[ci]]).some(c=>c.items.some(i=>i.ty===t)));
  const cnt={n:0,w:0,c:0};(ci==='all'?s.chapters.map((c,i)=>i):[+ci]).forEach(c=>s.chapters[c].items.forEach((it,qi)=>{if(store[key(si,c,qi)]!==-2)cnt[stOf(store[key(si,c,qi)])]++}));
  const cl=ci==='all'?s.chapters.map((c,i)=>i):[+ci];let disc=0;cl.forEach(c=>s.chapters[c].items.forEach((it,qi)=>{if(store[key(si,c,qi)]===-2)disc++}));
- app.innerHTML='<a class="back" id="b">← 목록</a><h1>'+esc(title)+'</h1><div class="card"><b>유형 선택</b><div class="chips tc">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" checked><span>'+t+'</span></label>').join('')+'</div>'+
+ app.innerHTML='<a class="back" id="b">← 목록</a><h1>'+esc(title)+'</h1><div class="card"><b>유형 선택</b><div class="chips tc">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" checked><span data-t="'+t+'">'+t+'</span></label>').join('')+'</div>'+
  '<b>문제 상태</b> <span class="sub" style="font-size:13px">(체크한 상태의 문제만 나옵니다)</span><div class="chips sc">'+ST.map(x=>'<label><input type="checkbox" value="'+x[0]+'" '+(x[0]==='n'?'checked':'')+'><span>'+x[1]+' ('+cnt[x[0]]+')</span></label>').join('')+'</div>'+
  '<label><input type="checkbox" id="sh" '+''+'> 문제 순서 섞기</label><br><br><button class="pri" id="go">시작</button> <button id="ovb">한눈에 보며 풀기 (전부 한 화면)</button>'+(disc?'<br><br><button id="rs" style="font-size:13px;color:var(--mute)">버린 문제 '+disc+'개 복원</button>':'')+'</div>';
  const selTy=()=>[...app.querySelectorAll('.tc input:checked')].map(i=>i.value),selSt=()=>[...app.querySelectorAll('.sc input:checked')].map(i=>i.value);
+ const updTy=()=>{const st=selSt(),c={};cl.forEach(x=>s.chapters[x].items.forEach((it,qi)=>{const v=store[key(si,x,qi)];if(v!==-2&&st.includes(stOf(v)))c[it.ty]=(c[it.ty]||0)+1}));app.querySelectorAll('.tc span[data-t]').forEach(e=>{e.textContent=e.dataset.t+' ('+(c[e.dataset.t]||0)+')'})};
+ app.querySelectorAll('.sc input').forEach(i=>i.addEventListener('change',updTy));updTy();
  document.getElementById('ovb').onclick=()=>overview(si,ci,selTy(),selSt());
  {const rs=document.getElementById('rs');if(rs)rs.onclick=()=>{cl.forEach(c=>s.chapters[c].items.forEach((it,qi)=>{const k=key(si,c,qi);if(store[k]===-2)store[k]=-1}));save();setup(si,ci)}}
  document.getElementById('b').onclick=home;
@@ -181,7 +183,7 @@ function overview(si,ci,initTy,initSt){
  const st0=all.map(x=>stOf(store[x.k]));const cnt={n:0,w:0,c:0};st0.forEach(v=>cnt[v]++);
  const onTy=t=>!initTy||initTy.includes(t),onSt=v=>!initSt||initSt.includes(v);
  let h='<a class="back" id="b">← 목록</a><h1>'+esc(title)+'</h1><div class="sub">모든 문제가 펼쳐져 있습니다. 보기를 누르면 바로 채점되고 정답·해설이 나옵니다.</div>'+
- '<div class="card" style="position:sticky;top:0;z-index:5"><div class="row"><b id="sc">0 / '+all.length+' 풂 · 정답 0</b><span><label><input type="checkbox" id="allans"> 정답 모두 보기</label> <button id="rf" style="padding:4px 10px;font-size:13px">목록 새로고침</button> <button id="sq" style="padding:4px 10px;font-size:13px">한 문제씩</button></span></div><div class="chips tc">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" '+(onTy(t)?'checked':'')+'><span>'+t+'</span></label>').join('')+'</div><div class="chips sc" style="margin-bottom:0">'+ST.map(x=>'<label><input type="checkbox" value="'+x[0]+'" '+(onSt(x[0])?'checked':'')+'><span>'+x[1]+' ('+cnt[x[0]]+')</span></label>').join('')+'</div><div class="sub" style="font-size:12px;margin:2px 0 0">푼 문제는 바로 사라지지 않고, 목록 새로고침을 누르면 선택한 상태에 맞게 다시 걸러집니다.</div></div><div id="lst">';
+ '<div class="card" style="position:sticky;top:0;z-index:5"><div class="row"><b id="sc">0 / '+all.length+' 풂 · 정답 0</b><span><label><input type="checkbox" id="allans"> 정답 모두 보기</label> <button id="rf" style="padding:4px 10px;font-size:13px">목록 새로고침</button> <button id="sq" style="padding:4px 10px;font-size:13px">한 문제씩</button></span></div><div class="chips tc">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" '+(onTy(t)?'checked':'')+'><span data-t="'+t+'">'+t+'</span></label>').join('')+'</div><div class="chips sc" style="margin-bottom:0">'+ST.map(x=>'<label><input type="checkbox" value="'+x[0]+'" '+(onSt(x[0])?'checked':'')+'><span>'+x[1]+' ('+cnt[x[0]]+')</span></label>').join('')+'</div><div class="sub" style="font-size:12px;margin:2px 0 0">푼 문제는 바로 사라지지 않고, 목록 새로고침을 누르면 선택한 상태에 맞게 다시 걸러집니다.</div></div><div id="lst">';
  all.forEach((x,n)=>{
   const it=x.it;
   let ctl='';
@@ -196,7 +198,7 @@ function overview(si,ci,initTy,initSt){
  const rows=[...app.querySelectorAll('.ovq')];
  const icon=v=>v===1?'⭕':v===0?'❌':'⚪';
  function vis(r){return !r.classList.contains('hide')}
- function upd(){const cc={n:0,w:0,c:0,x:0};rows.forEach(r=>cc[r.dataset.st]++);app.querySelectorAll('.sc label').forEach((l,i)=>{const sp=l.querySelector('span');if(sp&&ST[i])sp.textContent=ST[i][1]+' ('+cc[ST[i][0]]+')'});let d=0,ok=0,tot=0;rows.forEach(r=>{if(!vis(r))return;tot++;const n=+r.dataset.n;if(sess[n]!==undefined){d++;if(sess[n]===1)ok++}});document.getElementById('sc').textContent=d+' / '+tot+' 풂 · 정답 '+ok}
+ function upd(){const cc={n:0,w:0,c:0,x:0};rows.forEach(r=>cc[r.dataset.st]++);{const sts=[...app.querySelectorAll('.sc input:checked')].map(c=>c.value),tc={};rows.forEach(r=>{if(sts.includes(r.dataset.st))tc[r.dataset.ty]=(tc[r.dataset.ty]||0)+1});app.querySelectorAll('.tc span[data-t]').forEach(e=>{e.textContent=e.dataset.t+' ('+(tc[e.dataset.t]||0)+')'})}app.querySelectorAll('.sc label').forEach((l,i)=>{const sp=l.querySelector('span');if(sp&&ST[i])sp.textContent=ST[i][1]+' ('+cc[ST[i][0]]+')'});let d=0,ok=0,tot=0;rows.forEach(r=>{if(!vis(r))return;tot++;const n=+r.dataset.n;if(sess[n]!==undefined){d++;if(sess[n]===1)ok++}});document.getElementById('sc').textContent=d+' / '+tot+' 풂 · 정답 '+ok}
  function applyF(){const ty=[...app.querySelectorAll('.tc input:checked')].map(c=>c.value),sts=[...app.querySelectorAll('.sc input:checked')].map(c=>c.value);let k=0;rows.forEach(r=>{const show=ty.includes(r.dataset.ty)&&sts.includes(r.dataset.st);r.classList.toggle('hide',!show);const nm=r.querySelector('.num');if(show){k++;nm.textContent=k}});upd()}
  rows.forEach(r=>{
   const n=+r.dataset.n,it=all[n].it,k=all[n].k,av=r.querySelector('.av'),st=r.querySelector('.st'),rt=r.querySelector('.rt');
