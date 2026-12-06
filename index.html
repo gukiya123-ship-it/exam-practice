@@ -42,10 +42,12 @@ let synced=Object.assign({},store); // 마지막으로 클라우드와 맞춘 �
 function mergeStore(incoming){
  if(!incoming||typeof incoming!=='object')return 0;
  let merged=0;
- Object.keys(incoming).forEach(k=>{const v=incoming[k];if(v!==0&&v!==1&&v!==-1)return;
+ Object.keys(incoming).forEach(k=>{const v=incoming[k];if(v!==0&&v!==1&&v!==-1&&v!==-2)return;
   if(store[k]!==synced[k])return;
   let nv=store[k];
-  if(v===-1){if(store[k]!==-1)nv=-1}
+  if(v===-2){nv=-2}
+  else if(store[k]===-2){}
+  else if(v===-1){if(store[k]!==-1)nv=-1}
   else if(v===1){if(store[k]!==1)nv=1}
   else if(store[k]===undefined||store[k]===-1)nv=0;
   if(nv!==store[k]){store[k]=nv;synced[k]=nv;merged++}
@@ -113,10 +115,10 @@ function home(){
  DATA.subjects.forEach((s,si)=>{
   h+='<div class="card list"><h2>'+esc(s.name)+'</h2>';
   s.chapters.forEach((c,ci)=>{
-   const n=c.items.length;let ok=0;c.items.forEach((_,qi)=>{if(store[key(si,ci,qi)]===1)ok++});
+   let n=0,ok=0;c.items.forEach((_,qi)=>{const v=store[key(si,ci,qi)];if(v===-2)return;n++;if(v===1)ok++});
    h+='<button class="item" data-s="'+si+'" data-c="'+ci+'"><span>'+esc(c.title)+'</span><span class="tag">'+ok+' / '+n+' 정답</span></button>';
   });
-  h+='<button class="item" data-s="'+si+'" data-c="all"><span>전체 섞어서 풀기</span><span class="tag">'+s.chapters.reduce((a,c)=>a+c.items.length,0)+'문항</span></button></div>';
+  h+='<button class="item" data-s="'+si+'" data-c="all"><span>전체 섞어서 풀기</span><span class="tag">'+s.chapters.reduce((a,c,cj)=>a+c.items.filter((_,q)=>store[key(si,cj,q)]!==-2).length,0)+'문항</span></button></div>';
  });
  h+='<button id="reset" style="font-size:13px;color:var(--mute)">기록 초기화</button>';
  app.innerHTML=h;
@@ -143,17 +145,19 @@ function setup(si,ci){
  const s=DATA.subjects[si];
  const title=ci==='all'?s.name+' · 전체':s.chapters[ci].title;
  const present=TYPES.filter(t=>(ci==='all'?s.chapters:[s.chapters[ci]]).some(c=>c.items.some(i=>i.ty===t)));
- const cnt={n:0,w:0,c:0};(ci==='all'?s.chapters.map((c,i)=>i):[+ci]).forEach(c=>s.chapters[c].items.forEach((it,qi)=>cnt[stOf(store[key(si,c,qi)])]++));
+ const cnt={n:0,w:0,c:0};(ci==='all'?s.chapters.map((c,i)=>i):[+ci]).forEach(c=>s.chapters[c].items.forEach((it,qi)=>{if(store[key(si,c,qi)]!==-2)cnt[stOf(store[key(si,c,qi)])]++}));
+ const cl=ci==='all'?s.chapters.map((c,i)=>i):[+ci];let disc=0;cl.forEach(c=>s.chapters[c].items.forEach((it,qi)=>{if(store[key(si,c,qi)]===-2)disc++}));
  app.innerHTML='<a class="back" id="b">← 목록</a><h1>'+esc(title)+'</h1><div class="card"><b>유형 선택</b><div class="chips tc">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" checked><span>'+t+'</span></label>').join('')+'</div>'+
  '<b>문제 상태</b> <span class="sub" style="font-size:13px">(체크한 상태의 문제만 나옵니다)</span><div class="chips sc">'+ST.map(x=>'<label><input type="checkbox" value="'+x[0]+'" checked><span>'+x[1]+' ('+cnt[x[0]]+')</span></label>').join('')+'</div>'+
- '<label><input type="checkbox" id="sh" '+(title.indexOf('강의자료 순서')>=0?'':'checked')+'> 문제 순서 섞기</label><br><br><button class="pri" id="go">시작</button> <button id="ovb">한눈에 보며 풀기 (전부 한 화면)</button></div>';
+ '<label><input type="checkbox" id="sh" '+(title.indexOf('강의자료 순서')>=0?'':'checked')+'> 문제 순서 섞기</label><br><br><button class="pri" id="go">시작</button> <button id="ovb">한눈에 보며 풀기 (전부 한 화면)</button>'+(disc?'<br><br><button id="rs" style="font-size:13px;color:var(--mute)">버린 문제 '+disc+'개 복원</button>':'')+'</div>';
  const selTy=()=>[...app.querySelectorAll('.tc input:checked')].map(i=>i.value),selSt=()=>[...app.querySelectorAll('.sc input:checked')].map(i=>i.value);
  document.getElementById('ovb').onclick=()=>overview(si,ci,selTy(),selSt());
+ {const rs=document.getElementById('rs');if(rs)rs.onclick=()=>{cl.forEach(c=>s.chapters[c].items.forEach((it,qi)=>{const k=key(si,c,qi);if(store[k]===-2)store[k]=-1}));save();setup(si,ci)}}
  document.getElementById('b').onclick=home;
  document.getElementById('go').onclick=()=>{
   const ty=selTy(),stt=selSt();
   let qs=[];(ci==='all'?s.chapters.map((c,i)=>i):[+ci]).forEach(c=>s.chapters[c].items.forEach((it,qi)=>{
-   if(ty.includes(it.ty)&&stt.includes(stOf(store[key(si,c,qi)])))qs.push({it,k:key(si,c,qi),t:s.chapters[c].title})}));
+   if(store[key(si,c,qi)]!==-2&&ty.includes(it.ty)&&stt.includes(stOf(store[key(si,c,qi)])))qs.push({it,k:key(si,c,qi),t:s.chapters[c].title})}));
   if(!qs.length){alert&&0;document.getElementById('go').textContent='해당하는 문제가 없습니다';return}
   if(document.getElementById('sh').checked)qs=shuffle(qs);
   run(qs,title,si,ci);
@@ -164,7 +168,7 @@ function overview(si,ci,initTy,initSt){
  const s=DATA.subjects[si];
  const cs=ci==='all'?s.chapters.map((c,i)=>i):[+ci];
  const title=ci==='all'?s.name+' · 전체':s.chapters[ci].title;
- const all=[];cs.forEach(c=>s.chapters[c].items.forEach((it,qi)=>all.push({it,k:key(si,c,qi),t:s.chapters[c].title})));
+ const all=[];cs.forEach(c=>s.chapters[c].items.forEach((it,qi)=>{if(store[key(si,c,qi)]!==-2)all.push({it,k:key(si,c,qi),t:s.chapters[c].title})}));
  const present=TYPES.filter(t=>all.some(x=>x.it.ty===t));
  const sess={};
  const st0=all.map(x=>stOf(store[x.k]));const cnt={n:0,w:0,c:0};st0.forEach(v=>cnt[v]++);
@@ -177,7 +181,7 @@ function overview(si,ci,initTy,initSt){
   if(it.ty==='OX')ctl='<div class="ox"><button data-v="O">O</button><button data-v="X">X</button></div>';
   else if(it.ty==='객관식')ctl=it.opts.map((o,j)=>'<button class="opt" data-j="'+j+'">'+esc(o)+'</button>').join('');
   else ctl='<textarea placeholder="내 답 (선택)" style="min-height:60px"></textarea><button class="rv" style="margin-top:6px">정답 보기</button><span class="gr" style="display:none"> &nbsp;내 답은? <button data-g="1">맞았어요</button> <button data-g="0">부족했어요</button></span>';
-  h+='<div class="card ovq" data-n="'+n+'" data-ty="'+it.ty+'" data-st="'+st0[n]+'" style="border-top:1px solid var(--line)"><div class="row" style="justify-content:flex-start;align-items:baseline;flex-wrap:nowrap"><span class="num">'+(n+1)+'</span><span class="sub" style="font-size:12px;margin:0">'+esc(srcLabel(it,x.t))+'</span><span class="tag">'+it.ty+'</span><span class="st" style="margin-left:auto"></span><button class="xb" title="안 푼 문제로 보내기" style="padding:2px 9px;font-size:15px;margin-left:6px;color:var(--no)">✕</button></div><div class="q" style="font-size:16px">'+esc(it.q)+'</div><div class="ctl">'+ctl+'</div><div class="ans neu av" style="display:none"><b>정답/해설</b>\n'+esc(it.a)+'</div><button class="rt" style="display:none;margin-top:8px;padding:4px 10px;font-size:13px">다시 풀기</button></div>';
+  h+='<div class="card ovq" data-n="'+n+'" data-ty="'+it.ty+'" data-st="'+st0[n]+'" style="border-top:1px solid var(--line)"><div class="row" style="justify-content:flex-start;align-items:baseline;flex-wrap:nowrap"><span class="num">'+(n+1)+'</span><span class="sub" style="font-size:12px;margin:0">'+esc(srcLabel(it,x.t))+'</span><span class="tag">'+it.ty+'</span><span class="st" style="margin-left:auto"></span><button class="xb" title="버릴 문제 (목록에서 삭제)" style="padding:2px 9px;font-size:15px;margin-left:6px;color:var(--no)">✕</button></div><div class="q" style="font-size:16px">'+esc(it.q)+'</div><div class="ctl">'+ctl+'</div><div class="ans neu av" style="display:none"><b>정답/해설</b>\n'+esc(it.a)+'</div><button class="rt" style="display:none;margin-top:8px;padding:4px 10px;font-size:13px">다시 풀기</button></div>';
  });
  h+='</div>';
  app.innerHTML=h;
@@ -185,7 +189,7 @@ function overview(si,ci,initTy,initSt){
  const rows=[...app.querySelectorAll('.ovq')];
  const icon=v=>v===1?'⭕':v===0?'❌':'⚪';
  function vis(r){return !r.classList.contains('hide')}
- function upd(){const cc={n:0,w:0,c:0};rows.forEach(r=>cc[r.dataset.st]++);app.querySelectorAll('.sc label').forEach((l,i)=>{const sp=l.querySelector('span');if(sp&&ST[i])sp.textContent=ST[i][1]+' ('+cc[ST[i][0]]+')'});let d=0,ok=0,tot=0;rows.forEach(r=>{if(!vis(r))return;tot++;const n=+r.dataset.n;if(sess[n]!==undefined){d++;if(sess[n]===1)ok++}});document.getElementById('sc').textContent=d+' / '+tot+' 풂 · 정답 '+ok}
+ function upd(){const cc={n:0,w:0,c:0,x:0};rows.forEach(r=>cc[r.dataset.st]++);app.querySelectorAll('.sc label').forEach((l,i)=>{const sp=l.querySelector('span');if(sp&&ST[i])sp.textContent=ST[i][1]+' ('+cc[ST[i][0]]+')'});let d=0,ok=0,tot=0;rows.forEach(r=>{if(!vis(r))return;tot++;const n=+r.dataset.n;if(sess[n]!==undefined){d++;if(sess[n]===1)ok++}});document.getElementById('sc').textContent=d+' / '+tot+' 풂 · 정답 '+ok}
  function applyF(){const ty=[...app.querySelectorAll('.tc input:checked')].map(c=>c.value),sts=[...app.querySelectorAll('.sc input:checked')].map(c=>c.value);let k=0;rows.forEach(r=>{const show=ty.includes(r.dataset.ty)&&sts.includes(r.dataset.st);r.classList.toggle('hide',!show);const nm=r.querySelector('.num');if(show){k++;nm.textContent=k}});upd()}
  rows.forEach(r=>{
   const n=+r.dataset.n,it=all[n].it,k=all[n].k,av=r.querySelector('.av'),st=r.querySelector('.st'),rt=r.querySelector('.rt');
@@ -196,7 +200,7 @@ function overview(si,ci,initTy,initSt){
   else{r.querySelector('.rv').onclick=e=>{av.style.display='block';av.className='ans neu av';e.target.disabled=true;r.querySelector('.gr').style.display='inline'};
    r.querySelectorAll('.gr button').forEach(b=>b.onclick=()=>{lock(b.dataset.g==='1');r.querySelector('.rv').disabled=true})}
   rt.onclick=()=>{delete sess[n];r.querySelectorAll('.ctl button').forEach(b=>{b.disabled=false;b.classList.remove('ok','no')});const g=r.querySelector('.gr');if(g)g.style.display='none';const rv=r.querySelector('.rv');if(rv)rv.disabled=false;av.style.display=document.getElementById('allans').checked?'block':'none';av.className='ans neu av';rt.style.display='none';st.textContent=icon(store[k]);upd()};
-  r.querySelector('.xb').onclick=()=>{store[k]=-1;save();r.dataset.st='n';rt.onclick();upd()};
+  r.querySelector('.xb').onclick=()=>{store[k]=-2;save();delete sess[n];r.dataset.st='x';applyF()};
  });
  app.querySelectorAll('.tc input,.sc input').forEach(i=>i.onchange=applyF);
  applyF();
@@ -207,9 +211,9 @@ function run(qs,title,si,ci){
  let i=0,score=0,wrong=[];
  function show(){
   const {it,k,t}=qs[i];let done=false,right=false;
-  let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag" id="tg">'+it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score+'</span><button id="xb" title="안 푼 문제로 보내기" style="padding:2px 9px;font-size:15px;color:var(--no)">✕</button></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(it.q)+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div>';
+  let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag" id="tg">'+it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score+'</span><button id="xb" title="버릴 문제 (목록에서 삭제)" style="padding:2px 9px;font-size:15px;color:var(--no)">✕</button></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(it.q)+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div>';
   app.innerHTML=h;document.getElementById('b').onclick=home;
-  document.getElementById('xb').onclick=()=>{if(done&&right)score--;done=true;store[k]=-1;save();i++;i<qs.length?show():end()};
+  document.getElementById('xb').onclick=()=>{if(done&&right)score--;done=true;store[k]=-2;save();i++;i<qs.length?show():end()};
   const inn=document.getElementById('in'),res=document.getElementById('res'),nx=document.getElementById('nx');
   function finish(correct,auto){
    if(done)return;done=true;
@@ -247,7 +251,7 @@ function run(qs,title,si,ci){
   if(wrong.length){h+='<div class="card"><h2>틀린 문제 ('+wrong.length+')</h2>'+wrong.map(w=>'<div class="wr"><b>'+esc(w.it.q)+'</b>\n→ '+esc(w.it.a)+'</div>').join('')+'<button class="pri" id="rw" style="margin-top:10px">틀린 문제만 다시 풀기</button></div>'}
   h+='<button id="hm">처음으로</button>';
   app.innerHTML=h;document.getElementById('b').onclick=home;document.getElementById('hm').onclick=home;
-  if(wrong.length)document.getElementById('rw').onclick=()=>run(shuffle(wrong),title+' · 오답',si,ci);
+  if(wrong.length)document.getElementById('rw').onclick=()=>{const w2=wrong.filter(w=>store[w.k]!==-2);if(w2.length)run(shuffle(w2),title+' · 오답',si,ci);else home()};
  }
  show();
 }
