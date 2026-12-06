@@ -221,8 +221,8 @@ function run(qs,title,si,ci){
  let i=0,score=0,wrong=[];
  function show(){
   const {it,k,t}=qs[i];let done=false,right=false;
-  let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag" id="tg">'+it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score+'</span><button id="xb" title="버릴 문제 (목록에서 삭제)" style="padding:2px 9px;font-size:15px;color:var(--no)">✕</button></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(qTxt(it))+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div>';
-  app.innerHTML=h;document.getElementById('b').onclick=home;
+  let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag" id="tg">'+it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score+'</span><button id="xb" title="버릴 문제 (목록에서 삭제)" style="padding:2px 9px;font-size:15px;color:var(--no)">✕</button></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(qTxt(it))+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div><button id="tolist" style="width:100%;margin-top:10px">☰ 목록으로 나가기</button>';
+  app.innerHTML=h;document.getElementById('b').onclick=home;document.getElementById('tolist').onclick=home;
   document.getElementById('xb').onclick=()=>{if(done&&right)score--;done=true;store[k]=-2;save();i++;i<qs.length?show():end()};
   const inn=document.getElementById('in'),res=document.getElementById('res'),nx=document.getElementById('nx');
   function finish(correct,auto){
