@@ -94,9 +94,12 @@ if(fbUrl){pullCloud();pushCloud();setInterval(pullCloud,3000);}
 const TYPES=["OX","객관식","단답","계산","서술"];
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const key=(si,ci,qi)=>{const c=DATA.subjects[si]&&DATA.subjects[si].chapters[ci];return c&&c.keys?c.keys[qi]:si+'-'+ci+'-'+qi};
+function qTxt(it){return String(it.q).replace(/^\[\d+주\s*p[^\]]*\]\s*/,'')}
 function srcLabel(it,t){
+ {const w=String(it.q).match(/^\[(\d+)주\s*p([^\]]+)\]/);if(w)return w[1]+'주 · 슬라이드 p.'+w[2].trim();
+  const g=String(it.a).match(/출처:\s*슬라이드\s*(\d+)-(\d+)/);if(g)return g[1]+'장 · 슬라이드 '+g[1]+'-'+g[2];}
  const m=String(it.a).match(/\[([^\]]*?p\.[^\]]+)\]/);let unit=it.u||'',pg='';
- if(m){const b=m[1].trim();const mm=b.match(/^(.*?)\s*p\.(.+)$/);if(mm){if(mm[1])unit=mm[1];pg=mm[2].trim()}}
+ if(m){const b=m[1].trim();const mm=b.match(/^(.*?)\s*p\.(.+)$/);if(mm){if(mm[1])unit=mm[1].replace(/^OM-0*(\d+)$/,'$1장');pg=mm[2].trim()}}
  if(!unit){const u=String(t||'').match(/(L\d+(?:-SP)?|OM-\d+|(?<![~\d])\d+장)/);if(u)unit=u[1]}
  return [unit,pg?'슬라이드 p.'+pg:''].filter(Boolean).join(' · ');
 }
@@ -181,7 +184,7 @@ function overview(si,ci,initTy,initSt){
   if(it.ty==='OX')ctl='<div class="ox"><button data-v="O">O</button><button data-v="X">X</button></div>';
   else if(it.ty==='객관식')ctl=it.opts.map((o,j)=>'<button class="opt" data-j="'+j+'">'+esc(o)+'</button>').join('');
   else ctl='<textarea placeholder="내 답 (선택)" style="min-height:60px"></textarea><button class="rv" style="margin-top:6px">정답 보기</button><span class="gr" style="display:none"> &nbsp;내 답은? <button data-g="1">맞았어요</button> <button data-g="0">부족했어요</button></span>';
-  h+='<div class="card ovq" data-n="'+n+'" data-ty="'+it.ty+'" data-st="'+st0[n]+'" style="border-top:1px solid var(--line)"><div class="row" style="justify-content:flex-start;align-items:baseline;flex-wrap:nowrap"><span class="num">'+(n+1)+'</span><span class="sub" style="font-size:12px;margin:0">'+esc(srcLabel(it,x.t))+'</span><span class="tag">'+it.ty+'</span><span class="st" style="margin-left:auto"></span><button class="xb" title="버릴 문제 (목록에서 삭제)" style="padding:2px 9px;font-size:15px;margin-left:6px;color:var(--no)">✕</button></div><div class="q" style="font-size:16px">'+esc(it.q)+'</div><div class="ctl">'+ctl+'</div><div class="ans neu av" style="display:none"><b>정답/해설</b>\n'+esc(it.a)+'</div><button class="rt" style="display:none;margin-top:8px;padding:4px 10px;font-size:13px">다시 풀기</button></div>';
+  h+='<div class="card ovq" data-n="'+n+'" data-ty="'+it.ty+'" data-st="'+st0[n]+'" style="border-top:1px solid var(--line)"><div class="row" style="justify-content:flex-start;align-items:baseline;flex-wrap:nowrap"><span class="num">'+(n+1)+'</span><span class="sub" style="font-size:12px;margin:0">'+esc(srcLabel(it,x.t))+'</span><span class="tag">'+it.ty+'</span><span class="st" style="margin-left:auto"></span><button class="xb" title="버릴 문제 (목록에서 삭제)" style="padding:2px 9px;font-size:15px;margin-left:6px;color:var(--no)">✕</button></div><div class="q" style="font-size:16px">'+esc(qTxt(it))+'</div><div class="ctl">'+ctl+'</div><div class="ans neu av" style="display:none"><b>정답/해설</b>\n'+esc(it.a)+'</div><button class="rt" style="display:none;margin-top:8px;padding:4px 10px;font-size:13px">다시 풀기</button></div>';
  });
  h+='</div>';
  app.innerHTML=h;
@@ -211,7 +214,7 @@ function run(qs,title,si,ci){
  let i=0,score=0,wrong=[];
  function show(){
   const {it,k,t}=qs[i];let done=false,right=false;
-  let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag" id="tg">'+it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score+'</span><button id="xb" title="버릴 문제 (목록에서 삭제)" style="padding:2px 9px;font-size:15px;color:var(--no)">✕</button></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(it.q)+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div>';
+  let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag" id="tg">'+it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score+'</span><button id="xb" title="버릴 문제 (목록에서 삭제)" style="padding:2px 9px;font-size:15px;color:var(--no)">✕</button></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(qTxt(it))+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div>';
   app.innerHTML=h;document.getElementById('b').onclick=home;
   document.getElementById('xb').onclick=()=>{if(done&&right)score--;done=true;store[k]=-2;save();i++;i<qs.length?show():end()};
   const inn=document.getElementById('in'),res=document.getElementById('res'),nx=document.getElementById('nx');
@@ -248,7 +251,7 @@ function run(qs,title,si,ci){
  function end(){
   const pct=Math.round(score/qs.length*100);
   let h='<a class="back" id="b">← 목록</a><div class="card" style="text-align:center"><div class="sub">'+esc(title)+'</div><div class="big">'+score+' / '+qs.length+'</div><div>'+pct+'%</div></div>';
-  if(wrong.length){h+='<div class="card"><h2>틀린 문제 ('+wrong.length+')</h2>'+wrong.map(w=>'<div class="wr"><b>'+esc(w.it.q)+'</b>\n→ '+esc(w.it.a)+'</div>').join('')+'<button class="pri" id="rw" style="margin-top:10px">틀린 문제만 다시 풀기</button></div>'}
+  if(wrong.length){h+='<div class="card"><h2>틀린 문제 ('+wrong.length+')</h2>'+wrong.map(w=>'<div class="wr"><b>'+esc(qTxt(w.it))+'</b>\n→ '+esc(w.it.a)+'</div>').join('')+'<button class="pri" id="rw" style="margin-top:10px">틀린 문제만 다시 풀기</button></div>'}
   h+='<button id="hm">처음으로</button>';
   app.innerHTML=h;document.getElementById('b').onclick=home;document.getElementById('hm').onclick=home;
   if(wrong.length)document.getElementById('rw').onclick=()=>{const w2=wrong.filter(w=>store[w.k]!==-2);if(w2.length)run(shuffle(w2),title+' · 오답',si,ci);else home()};
@@ -260,6 +263,8 @@ function run(qs,title,si,ci){
  const g={"디지털 융합과 ESG 경영":[0,1,6,7,8,9,10],"AI 활용":[2],"회계감사":[11,3,4],"운영관리":[5]};
  DATA.subjects=Object.keys(g).map(n=>({name:n,chapters:g[n].map(i=>({title:RAW[i].t,items:RAW[i].items}))}));
  /* ESG: 강의 단원(L05→L06→L06-SP→L07→L08→L11)을 한 챕터로 합치고 기출 복원은 그대로 둠. 기존 풀이 기록 키는 유지 */
+ {const oi=DATA.subjects.findIndex(x=>x.name==='운영관리');if(oi>=0){const ch=DATA.subjects[oi].chapters[0],pg=it=>{const x=String(it.a).match(/p\.\s*(\d+)/);return x?+x[1]:999};
+  const ord=ch.items.map((_,i)=>i).sort((a,b)=>pg(ch.items[a])-pg(ch.items[b])||a-b);ch.keys=ord.map(i=>oi+'-0-'+i);ch.items=ord.map(i=>ch.items[i])}}
  const E=DATA.subjects[0],ec=E.chapters,m={title:'디지털 융합과 ESG 경영 전체 (강의자료 순서)',items:[],keys:[]};
  for(let c=0;c<6;c++){if(c===2)continue;const um=ec[c].title.match(/L\d+(?:-SP)?/);ec[c].items.forEach((it,q)=>{if(um)it.u=um[0];m.items.push(it);m.keys.push('0-'+c+'-'+q)})}
  {const UO=['L05','L06','L07','L08','L11'],pg=it=>{const x=String(it.a).match(/\[[^\]]*?p\.\s*(\d+)/);return x?+x[1]:999};
