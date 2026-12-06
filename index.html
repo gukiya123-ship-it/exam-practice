@@ -180,7 +180,7 @@ function overview(si,ci,initTy,initSt){
  const rows=[...app.querySelectorAll('.ovq')];
  const icon=v=>v===1?'⭕':v===0?'❌':'⚪';
  function vis(r){return !r.classList.contains('hide')}
- function upd(){let d=0,ok=0,tot=0;rows.forEach(r=>{if(!vis(r))return;tot++;const n=+r.dataset.n;if(sess[n]!==undefined){d++;if(sess[n]===1)ok++}});document.getElementById('sc').textContent=d+' / '+tot+' 풂 · 정답 '+ok}
+ function upd(){const cc={n:0,w:0,c:0};rows.forEach(r=>cc[r.dataset.st]++);app.querySelectorAll('.sc label').forEach((l,i)=>{const sp=l.querySelector('span');if(sp&&ST[i])sp.textContent=ST[i][1]+' ('+cc[ST[i][0]]+')'});let d=0,ok=0,tot=0;rows.forEach(r=>{if(!vis(r))return;tot++;const n=+r.dataset.n;if(sess[n]!==undefined){d++;if(sess[n]===1)ok++}});document.getElementById('sc').textContent=d+' / '+tot+' 풂 · 정답 '+ok}
  function applyF(){const ty=[...app.querySelectorAll('.tc input:checked')].map(c=>c.value),sts=[...app.querySelectorAll('.sc input:checked')].map(c=>c.value);let k=0;rows.forEach(r=>{const show=ty.includes(r.dataset.ty)&&sts.includes(r.dataset.st);r.classList.toggle('hide',!show);const nm=r.querySelector('.num');if(show){k++;nm.textContent=k}});upd()}
  rows.forEach(r=>{
   const n=+r.dataset.n,it=all[n].it,k=all[n].k,av=r.querySelector('.av'),st=r.querySelector('.st'),rt=r.querySelector('.rt');
@@ -201,12 +201,12 @@ function run(qs,title,si,ci){
  let i=0,score=0,wrong=[];
  function show(){
   const {it,k,t}=qs[i];let done=false;
-  let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag">'+it.ty+' · '+(i+1)+' / '+qs.length+'</span></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(it.q)+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div>';
+  let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag" id="tg">'+it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score+'</span></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(it.q)+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div>';
   app.innerHTML=h;document.getElementById('b').onclick=home;
   const inn=document.getElementById('in'),res=document.getElementById('res'),nx=document.getElementById('nx');
   function finish(correct,auto){
    if(done)return;done=true;
-   store[k]=correct?1:0;save();if(correct)score++;else wrong.push(qs[i]);
+   store[k]=correct?1:0;save();if(correct)score++;else wrong.push(qs[i]);{const tg=document.getElementById('tg');if(tg)tg.textContent=it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score}
    res.innerHTML='<div class="ans '+(correct?'ok':'no')+'">'+(correct?'⭕ 정답입니다\n':'❌ 오답입니다\n')+'\n<b>정답/해설</b>\n'+esc(it.a)+'</div>';
    nx.innerHTML='<button class="pri" id="n" style="width:100%;margin-top:6px">'+(i+1<qs.length?'다음 문제':'결과 보기')+'</button>';
    document.getElementById('n').onclick=()=>{i++;i<qs.length?show():end()};
