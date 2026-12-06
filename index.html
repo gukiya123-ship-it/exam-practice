@@ -159,7 +159,7 @@ function overview(si,ci,initTy,initSt){
  const st0=all.map(x=>stOf(store[x.k]));const cnt={n:0,w:0,c:0};st0.forEach(v=>cnt[v]++);
  const onTy=t=>!initTy||initTy.includes(t),onSt=v=>!initSt||initSt.includes(v);
  let h='<a class="back" id="b">← 목록</a><h1>'+esc(title)+'</h1><div class="sub">모든 문제가 펼쳐져 있습니다. 보기를 누르면 바로 채점되고 정답·해설이 나옵니다.</div>'+
- '<div class="card" style="position:sticky;top:0;z-index:5"><div class="row"><b id="sc">0 / '+all.length+' 풂 · 정답 0</b><span><label><input type="checkbox" id="allans"> 정답 모두 보기</label></span></div><div class="chips tc">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" '+(onTy(t)?'checked':'')+'><span>'+t+'</span></label>').join('')+'</div><div class="chips sc" style="margin-bottom:0">'+ST.map(x=>'<label><input type="checkbox" value="'+x[0]+'" '+(onSt(x[0])?'checked':'')+'><span>'+x[1]+' ('+cnt[x[0]]+')</span></label>').join('')+'</div><div class="sub" style="font-size:12px;margin:2px 0 0">상태는 이 화면을 연 시점 기준입니다. 풀어도 목록에서 사라지지 않습니다.</div></div><div id="lst">';
+ '<div class="card" style="position:sticky;top:0;z-index:5"><div class="row"><b id="sc">0 / '+all.length+' 풂 · 정답 0</b><span><label><input type="checkbox" id="allans"> 정답 모두 보기</label> <button id="rf" style="padding:4px 10px;font-size:13px">목록 새로고침</button></span></div><div class="chips tc">'+present.map(t=>'<label><input type="checkbox" value="'+t+'" '+(onTy(t)?'checked':'')+'><span>'+t+'</span></label>').join('')+'</div><div class="chips sc" style="margin-bottom:0">'+ST.map(x=>'<label><input type="checkbox" value="'+x[0]+'" '+(onSt(x[0])?'checked':'')+'><span>'+x[1]+' ('+cnt[x[0]]+')</span></label>').join('')+'</div><div class="sub" style="font-size:12px;margin:2px 0 0">푼 문제는 바로 사라지지 않고, 목록 새로고침을 누르면 선택한 상태에 맞게 다시 걸러집니다.</div></div><div id="lst">';
  all.forEach((x,n)=>{
   const it=x.it;
   let ctl='';
@@ -179,7 +179,7 @@ function overview(si,ci,initTy,initSt){
  rows.forEach(r=>{
   const n=+r.dataset.n,it=all[n].it,k=all[n].k,av=r.querySelector('.av'),st=r.querySelector('.st'),rt=r.querySelector('.rt');
   st.textContent=icon(store[k]);
-  function lock(c){sess[n]=c?1:0;store[k]=c?1:0;save();st.textContent=icon(sess[n]);av.style.display='block';av.className='ans av '+(c?'ok':'no');r.querySelectorAll('.ctl button').forEach(b=>b.disabled=true);rt.style.display='inline-block';upd()}
+  function lock(c){sess[n]=c?1:0;store[k]=c?1:0;r.dataset.st=c?'c':'w';save();st.textContent=icon(sess[n]);av.style.display='block';av.className='ans av '+(c?'ok':'no');r.querySelectorAll('.ctl button').forEach(b=>b.disabled=true);rt.style.display='inline-block';upd()}
   if(it.ty==='OX'){const right=it.a.trim().charAt(0);r.querySelectorAll('.ox button').forEach(b=>b.onclick=()=>{b.classList.add(b.dataset.v===right?'ok':'no');lock(b.dataset.v===right)})}
   else if(it.ty==='객관식'){const right='①②③④⑤'.indexOf(it.a.trim().charAt(0));const ob=r.querySelectorAll('.opt');ob.forEach(b=>b.onclick=()=>{const j=+b.dataset.j;ob[right].classList.add('ok');if(j!==right)b.classList.add('no');lock(j===right)})}
   else{r.querySelector('.rv').onclick=e=>{av.style.display='block';av.className='ans neu av';e.target.disabled=true;r.querySelector('.gr').style.display='inline'};
@@ -188,6 +188,7 @@ function overview(si,ci,initTy,initSt){
  });
  app.querySelectorAll('.tc input,.sc input').forEach(i=>i.onchange=applyF);
  applyF();
+ document.getElementById('rf').onclick=()=>{applyF();window.scrollTo(0,0)};
  document.getElementById('allans').onchange=e=>rows.forEach(r=>{const n=+r.dataset.n;if(sess[n]===undefined)r.querySelector('.av').style.display=e.target.checked?'block':'none'});
 }
 function run(qs,title,si,ci){
