@@ -33,6 +33,13 @@ const RAW=JSON.parse(document.getElementById('data').textContent);
 const DATA={subjects:RAW};
 const app=document.getElementById('app');
 let store={};try{store=JSON.parse(localStorage.getItem('quizProg')||'{}')}catch(e){}
+/* ===== 화면 복원: 사이트를 나갔다 다시 들어와도 보던 화면 그대로 ===== */
+let nav=null;
+function navSave(o){nav=o;try{localStorage.setItem('quizNav',JSON.stringify(o))}catch(e){}}
+function navLoad(){try{return JSON.parse(localStorage.getItem('quizNav')||'null')}catch(e){return null}}
+function navFlush(){if(nav&&nav.v==='overview'){nav.y=window.scrollY;navSave(nav)}}
+(function(){let t;addEventListener('scroll',()=>{if(!nav||nav.v!=='overview')return;clearTimeout(t);t=setTimeout(navFlush,150)},{passive:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)navFlush()});addEventListener('pagehide',navFlush)})();
 // ===== 기기 간 자동 동기화 =====
 // (1) 공유 링크로 들어오면 자동 병합 (지금 바로 동작)
 // (2) Firebase 를 한 번 연결하면 폰/태블릿/PC가 실시간으로 자동 동기화
@@ -86,7 +93,7 @@ function pullCloud(){
  fetch(u).then(r=>r.json()).then(cloud=>{
   if(cloud&&typeof cloud==='object'){
    const n=mergeStore(cloud);
-   if(n>0){save2();if(typeof home==='function'&&document.getElementById('app')){try{home()}catch(e){}}}
+   if(n>0){save2();if(!nav&&typeof home==='function'&&document.getElementById('app')){try{home()}catch(e){}}}
   }
  }).catch(()=>{});
 }
@@ -108,6 +115,7 @@ const ST=[['n','안 푼 문제'],['w','틀린 문제'],['c','맞힌 문제']];
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 function home(){
+ navSave(null);
  let h='<h1>📚 시험 대비 퀴즈</h1><div class="sub">기록은 폰/태블릿/PC가 자동으로 함께 공유됩니다.</div>';
  h+='<div class="card"><h2>기기 간 자동 동기화</h2>'
  +'<div class="sub" style="margin-bottom:8px">동기화 코드: <b style="letter-spacing:2px">'+esc(syncCode)+'</b> · 상태: '+(fbUrl?'<b style="color:var(--ok)">자동 동기화 켜짐</b>':'공유 링크로 자동 합쳐짐')+'</div>'
@@ -148,7 +156,8 @@ function home(){
   }).catch(()=>{msgC('연결 실패. 주소가 맞는지, Firebase 규칙이 읽기/쓰기 허용인지 확인해줘.');});
  };
 }
-function setup(si,ci){
+function setup(si,ci,init){
+ navSave({v:'setup',si,ci});
  const s=DATA.subjects[si];
  const title=ci==='all'?s.name+' · 전체':s.chapters[ci].title;
  const present=TYPES.filter(t=>(ci==='all'?s.chapters:[s.chapters[ci]]).some(c=>c.items.some(i=>i.ty===t)));
@@ -159,7 +168,11 @@ function setup(si,ci){
  '<br><button class="pri" id="go">시작</button> <button id="ovb">한눈에 보며 풀기 (전부 한 화면)</button>'+(disc?'<br><br><button id="rs" style="font-size:13px;color:var(--mute)">버린 문제 '+disc+'개 복원</button>':'')+'</div>';
  const selTy=()=>[...app.querySelectorAll('.tc input:checked')].map(i=>i.value),selSt=()=>[...app.querySelectorAll('.sc input:checked')].map(i=>i.value);
  const updTy=()=>{const st=selSt(),c={};cl.forEach(x=>s.chapters[x].items.forEach((it,qi)=>{const v=store[key(si,x,qi)];if(v!==-2&&st.includes(stOf(v)))c[it.ty]=(c[it.ty]||0)+1}));app.querySelectorAll('.tc span[data-t]').forEach(e=>{e.textContent=e.dataset.t+' ('+(c[e.dataset.t]||0)+')'})};
- app.querySelectorAll('.sc input').forEach(i=>i.addEventListener('change',updTy));updTy();
+ app.querySelectorAll('.sc input').forEach(i=>i.addEventListener('change',updTy));
+ if(init&&init.ty)app.querySelectorAll('.tc input').forEach(i=>i.checked=init.ty.includes(i.value));
+ if(init&&init.st)app.querySelectorAll('.sc input').forEach(i=>i.checked=init.st.includes(i.value));
+ updTy();
+ app.querySelectorAll('.tc input,.sc input').forEach(i=>i.addEventListener('change',()=>navSave({v:'setup',si,ci,ty:selTy(),st:selSt()})));
  document.getElementById('ovb').onclick=()=>overview(si,ci,selTy(),selSt());
  {const rs=document.getElementById('rs');if(rs)rs.onclick=()=>{cl.forEach(c=>s.chapters[c].items.forEach((it,qi)=>{const k=key(si,c,qi);if(store[k]===-2)store[k]=-1}));save();setup(si,ci)}}
  document.getElementById('b').onclick=home;
@@ -173,13 +186,14 @@ function setup(si,ci){
  };
 }
 
-function overview(si,ci,initTy,initSt){
+function overview(si,ci,initTy,initSt,rs){
+ navSave({v:'overview',si,ci,ty:initTy,st:initSt});
  const s=DATA.subjects[si];
  const cs=ci==='all'?s.chapters.map((c,i)=>i):[+ci];
  const title=ci==='all'?s.name+' · 전체':s.chapters[ci].title;
  const all=[];cs.forEach(c=>s.chapters[c].items.forEach((it,qi)=>{if(store[key(si,c,qi)]!==-2)all.push({it,k:key(si,c,qi),t:s.chapters[c].title})}));
  const present=TYPES.filter(t=>all.some(x=>x.it.ty===t));
- const sess={};
+ const sess={};let first=true;
  const st0=all.map(x=>stOf(store[x.k]));const cnt={n:0,w:0,c:0};st0.forEach(v=>cnt[v]++);
  const onTy=t=>!initTy||initTy.includes(t),onSt=v=>!initSt||initSt.includes(v);
  let h='<a class="back" id="b">← 목록</a><h1>'+esc(title)+'</h1><div class="sub">모든 문제가 펼쳐져 있습니다. 보기를 누르면 바로 채점되고 정답·해설이 나옵니다.</div>'+
@@ -200,7 +214,7 @@ function overview(si,ci,initTy,initSt){
  const icon=v=>v===1?'⭕':v===0?'❌':'⚪';
  function vis(r){return !r.classList.contains('hide')}
  function upd(){const cc={n:0,w:0,c:0,x:0};rows.forEach(r=>cc[r.dataset.st]++);{const sts=[...app.querySelectorAll('.sc input:checked')].map(c=>c.value),tc={};rows.forEach(r=>{if(sts.includes(r.dataset.st))tc[r.dataset.ty]=(tc[r.dataset.ty]||0)+1});app.querySelectorAll('.tc span[data-t]').forEach(e=>{e.textContent=e.dataset.t+' ('+(tc[e.dataset.t]||0)+')'})}app.querySelectorAll('.sc label').forEach((l,i)=>{const sp=l.querySelector('span');if(sp&&ST[i])sp.textContent=ST[i][1]+' ('+cc[ST[i][0]]+')'});let d=0,ok=0,tot=0;rows.forEach(r=>{if(!vis(r))return;tot++;const n=+r.dataset.n;if(sess[n]!==undefined){d++;if(sess[n]===1)ok++}});document.getElementById('sc').textContent=d+' / '+tot+' 풂 · 정답 '+ok}
- function applyF(){const ty=[...app.querySelectorAll('.tc input:checked')].map(c=>c.value),sts=[...app.querySelectorAll('.sc input:checked')].map(c=>c.value);let k=0;rows.forEach(r=>{const show=ty.includes(r.dataset.ty)&&sts.includes(r.dataset.st);r.classList.toggle('hide',!show);const nm=r.querySelector('.num');if(show){k++;nm.textContent=k}});upd()}
+ function applyF(){const ty=[...app.querySelectorAll('.tc input:checked')].map(c=>c.value),sts=[...app.querySelectorAll('.sc input:checked')].map(c=>c.value);let k=0;const rv=first&&rs&&rs.vis?rs.vis:null;rows.forEach(r=>{const show=rv?rv.includes(all[+r.dataset.n].k):(ty.includes(r.dataset.ty)&&sts.includes(r.dataset.st));r.classList.toggle('hide',!show);const nm=r.querySelector('.num');if(show){k++;nm.textContent=k}});first=false;upd();navSave({v:'overview',si,ci,ty,st:sts,vis:rows.filter(vis).map(r=>all[+r.dataset.n].k),y:window.scrollY})}
  rows.forEach(r=>{
   const n=+r.dataset.n,it=all[n].it,k=all[n].k,av=r.querySelector('.av'),st=r.querySelector('.st'),rt=r.querySelector('.rt');
   st.textContent=icon(store[k]);
@@ -214,13 +228,16 @@ function overview(si,ci,initTy,initSt){
  });
  app.querySelectorAll('.tc input,.sc input').forEach(i=>i.onchange=applyF);
  applyF();
+ if(rs&&rs.y)requestAnimationFrame(()=>window.scrollTo(0,rs.y));
  document.getElementById('rf').onclick=()=>{applyF();window.scrollTo(0,0)};
  document.getElementById('sq').onclick=()=>setup(si,ci);
  document.getElementById('allans').onchange=e=>rows.forEach(r=>{const n=+r.dataset.n;if(sess[n]===undefined)r.querySelector('.av').style.display=e.target.checked?'block':'none'});
 }
-function run(qs,title,si,ci){
- let i=0,score=0,wrong=[];
+function run(qs,title,si,ci,rs){
+ let i=rs?rs.i:0,score=rs?rs.score:0,wrong=rs?rs.w.map(x=>qs[x]):[];
+ function persist(ended){navSave({v:'run',si,ci,title,q:qs.map(x=>[x.k,x.t,x.o]),i,score,w:wrong.map(w=>qs.indexOf(w)),ended:!!ended})}
  function show(){
+  persist();
   const {it,k,t}=qs[i];let done=false,right=false;
   let h='<a class="back" id="b">← 그만하기</a><div class="row"><b>'+esc(title)+'</b><span class="tag" id="tg">'+it.ty+' · '+(i+1)+' / '+qs.length+' · 정답 '+score+'</span><button id="xb" title="버릴 문제 (목록에서 삭제)" style="padding:2px 9px;font-size:15px;color:var(--no)">✕</button></div><div class="sub" style="margin:-4px 0 6px;font-size:13px">'+esc(srcLabel(it,t))+'</div><div class="bar"><i style="width:'+(i/qs.length*100)+'%"></i></div><div class="card"><div class="q">'+esc(qTxt(it))+'</div><div id="in"></div><div id="res"></div></div><div id="nx"></div><button id="tolist" style="width:100%;margin-top:10px">☰ 목록으로 나가기</button>';
   app.innerHTML=h;document.getElementById('b').onclick=home;document.getElementById('tolist').onclick=home;
@@ -257,6 +274,7 @@ function run(qs,title,si,ci){
   }
  }
  function end(){
+  persist(true);
   const pct=Math.round(score/qs.length*100);
   let h='<a class="back" id="b">← 목록</a><div class="card" style="text-align:center"><div class="sub">'+esc(title)+'</div><div class="big">'+score+' / '+qs.length+'</div><div>'+pct+'%</div></div>';
   if(wrong.length){h+='<div class="card"><h2>틀린 문제 ('+wrong.length+')</h2>'+wrong.map(w=>'<div class="wr"><b>'+esc(qTxt(w.it))+'</b>\n→ '+esc(w.it.a)+'</div>').join('')+'<button class="pri" id="rw" style="margin-top:10px">틀린 문제만 다시 풀기</button></div>'}
@@ -264,7 +282,7 @@ function run(qs,title,si,ci){
   app.innerHTML=h;document.getElementById('b').onclick=home;document.getElementById('hm').onclick=home;
   if(wrong.length)document.getElementById('rw').onclick=()=>{const w2=wrong.filter(w=>store[w.k]!==-2);if(w2.length)run(w2.slice().sort((x,y)=>(x.o??0)-(y.o??0)),title+' · 오답',si,ci);else home()};
  }
- show();
+ if(rs&&rs.ended)end();else show();
 }
 /* subjects 구조 변환: 원본은 장 배열 → 과목별로 묶기 */
 (function(){
@@ -281,5 +299,22 @@ function run(qs,title,si,ci){
  const ex=ec[6];ex.keys=ex.items.map((_,q)=>'0-6-'+q);
  E.chapters=[m,ex];
 })();
-home();
+(function(){
+ const n=navLoad();
+ try{
+  if(n&&DATA.subjects[n.si]){
+   const S=DATA.subjects[n.si];
+   if(n.ci!=='all'&&!S.chapters[n.ci])throw 0;
+   if(n.v==='setup'){setup(n.si,n.ci,n);return}
+   if(n.v==='overview'){overview(n.si,n.ci,n.ty,n.st,n);return}
+   if(n.v==='run'){
+    const m={};DATA.subjects.forEach((s,si)=>s.chapters.forEach((c,ci)=>c.items.forEach((it,qi)=>{m[key(si,ci,qi)]=it})));
+    const qs=n.q.map(x=>({it:m[x[0]],k:x[0],t:x[1],o:x[2]}));
+    if(!qs.length||qs.some(q=>!q.it)||!(n.i<qs.length||n.ended))throw 0;
+    run(qs,n.title,n.si,n.ci,n);return;
+   }
+  }
+ }catch(e){}
+ home();
+})();
 </script></body></html>
