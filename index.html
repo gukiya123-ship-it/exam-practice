@@ -166,7 +166,7 @@ function setup(si,ci){
  document.getElementById('go').onclick=()=>{
   const ty=selTy(),stt=selSt();
   let qs=[];(ci==='all'?s.chapters.map((c,i)=>i):[+ci]).forEach(c=>s.chapters[c].items.forEach((it,qi)=>{
-   if(store[key(si,c,qi)]!==-2&&ty.includes(it.ty)&&stt.includes(stOf(store[key(si,c,qi)])))qs.push({it,k:key(si,c,qi),t:s.chapters[c].title})}));
+   if(store[key(si,c,qi)]!==-2&&ty.includes(it.ty)&&stt.includes(stOf(store[key(si,c,qi)])))qs.push({it,k:key(si,c,qi),t:s.chapters[c].title,o:qs.length})}));
   if(!qs.length){alert&&0;document.getElementById('go').textContent='해당하는 문제가 없습니다';return}
   if(document.getElementById('sh').checked)qs=shuffle(qs);
   run(qs,title,si,ci);
@@ -262,7 +262,7 @@ function run(qs,title,si,ci){
   if(wrong.length){h+='<div class="card"><h2>틀린 문제 ('+wrong.length+')</h2>'+wrong.map(w=>'<div class="wr"><b>'+esc(qTxt(w.it))+'</b>\n→ '+esc(w.it.a)+'</div>').join('')+'<button class="pri" id="rw" style="margin-top:10px">틀린 문제만 다시 풀기</button></div>'}
   h+='<button id="hm">처음으로</button>';
   app.innerHTML=h;document.getElementById('b').onclick=home;document.getElementById('hm').onclick=home;
-  if(wrong.length)document.getElementById('rw').onclick=()=>{const w2=wrong.filter(w=>store[w.k]!==-2);if(w2.length)run(shuffle(w2),title+' · 오답',si,ci);else home()};
+  if(wrong.length)document.getElementById('rw').onclick=()=>{const w2=wrong.filter(w=>store[w.k]!==-2);if(w2.length)run(w2.slice().sort((x,y)=>(x.o??0)-(y.o??0)),title+' · 오답',si,ci);else home()};
  }
  show();
 }
